@@ -1,0 +1,68 @@
+<head>
+    <meta property="og:image" content="https://web.jackys.club/icon128px.png"/>
+    <meta property="og:image:width" content="128"/>
+    <meta property="og:image:height" content="128"/>
+    <meta property="og:title" content="{{ name }}'s Web of Trust"/>
+    <meta property="og:description" content="{{ name }} has invited you to join their Web of Trust"/>
+    <meta name="twitter:card" content="summary">
+    <meta property="twitter:domain" content="web.jackys.club">
+    <meta property="twitter:url" content="https://web.jackys.club/">
+    <meta name="twitter:title" content="{{ name }}'s Web of Trust">
+    <meta name="twitter:description" content="{{ name }} has invited you to join their Web of Trust">
+    <meta name="twitter:image" content="https://web.jackys.club/icon128px.png">
+    <title>{{ name }}'s Web of Trust</title>
+</head>
+This page belongs to {{ name }}@web.jackys.club
+</br>
+</br>
+{{ vouchings | e | replace('\n', '<br>' | safe) }}
+</br>
+</br>
+# {{ name }}'s public key
+</br>
+{{ publickeylist | e | replace('\n', '<br>' | safe) }}
+</br>
+</br>
+You can vouch for {{ name }}@web.jackys.club using the form below: (not registered? join and get a private key from <a href="https://web.jackys.club/">the homepage</a>)
+</br>
+Your name:
+</br>
+<textarea oninput="keyfieldchanged()" id="yourname" type="text" value="" rows="1" cols="20"></textarea>@web.jackys.club
+</br>
+Your private key:
+</br>
+<textarea oninput="keyfieldchanged()" id="privatekey" type="text" value="" rows="3" cols="100"></textarea>
+</br>
+<form action="/api/ledgerappend" method="post">
+  <button type="submit">Submit the below message signed</button>
+  </br>
+  <textarea name="content" id="submittablemessage" type="text" value="" rows="10" cols="150" readonly></textarea>
+  </br>
+  Signature: <textarea name="signature" id="messagesignature" type="text" value="" rows="3" cols="100" readonly></textarea>
+</form>
+<script>
+  async function signstring(privB64, text){
+      const der = Uint8Array.from(atob(privB64), c => c.charCodeAt(0));
+      const msg = new TextEncoder().encode(text);
+      let sig;
+      try{
+          const key = await crypto.subtle.importKey("pkcs8", der, {name: "ML-DSA-87"}, false, ["sign"]);
+          sig = new Uint8Array(await crypto.subtle.sign({name: "ML-DSA-87"}, key, msg));
+      }catch{
+          const { ml_dsa87 } = await import("https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.8.0/ml-dsa.js/+esm");
+          const { secretKey } = ml_dsa87.keygen(der.slice(-32));
+          sig = ml_dsa87.sign(msg, secretKey);
+      }
+      return btoa(String.fromCharCode(...sig));
+  }
+  async function keyfieldchanged(){
+    yourname.value = yourname.value.replace(/[^a-zA-Z0-9_-]/g, '');
+    if(yourname.value.length==0||privatekey.value.length==0){
+      submittablemessage.value = "";
+      messagesignature.value = "";
+    }else{
+      submittablemessage.value = yourname.value+"@web.jackys.club vouches for {{ name }}@web.jackys.club";
+      messagesignature.value = await signstring(privatekey.value, submittablemessage.value);
+    }
+  }
+</script>

@@ -1,0 +1,82 @@
+<head>
+    <meta property="og:image" content="https://web.jackys.club/icon128px.png"/>
+    <meta property="og:image:width" content="128"/>
+    <meta property="og:image:height" content="128"/>
+    <meta property="og:title" content="web.jackys.club"/>
+    <meta property="og:description" content="Join the Web of Trust"/>
+    <meta name="twitter:card" content="summary">
+    <meta property="twitter:domain" content="web.jackys.club">
+    <meta property="twitter:url" content="https://web.jackys.club/">
+    <meta name="twitter:title" content="web.jackys.club">
+    <meta name="twitter:description" content="Join the Web of Trust">
+    <meta name="twitter:image" content="https://web.jackys.club/icon128px.png">
+    <title>Jacky's Club</title>
+</head>
+Welcome to web.jackys.club <img width="20" height="20" src="./jacky.png" title="Hi, I'm Jacky!">
+</br>
+</br>
+This is v0.0 of what will become an experimental Web of Trust system created by <a href="https://geobica.com">Geobica</a>.
+</br>
+Currently (2026-12-18) it is just some barebones submission forms, without the needed verification checks. (To be clear (because it is 2026), I am coding this normalstyle, I want to make sure I know and understand everything it does.)
+</br>
+</br>
+To join, first create a public-private key using ML-DSA 87:
+</br>
+<button type="button" onclick="makekeypair()">Create ML-DSA key pair</button>
+</br>
+Public key: <textarea id="publickey" type="text" value="" rows="10" cols="120" readonly></textarea>
+</br>
+Private key: <textarea id="privatekey" type="text" value="" rows="1" cols="80" readonly></textarea>
+</br>
+</br>
+Then, register a name and sign your registration with the private key:
+</br>
+Name you want to register: web.jackys.club/k/<textarea oninput="namefieldchanged()" id="namefield" type="text" value="" rows="1" cols="50"></textarea>
+</br>
+<form action="/api/ledgerappend" method="post">
+  <button type="submit">Submit the below message signed</button>
+  </br>
+  <textarea name="content" id="submittablemessage" type="text" value="" rows="10" cols="150" readonly></textarea>
+  </br>
+  Signature: <textarea name="signature" id="messagesignature" type="text" value="" rows="3" cols="100" readonly></textarea>
+</form>
+<script>
+  async function signstring(privB64, text){
+      const der = Uint8Array.from(atob(privB64), c => c.charCodeAt(0));
+      const msg = new TextEncoder().encode(text);
+      let sig;
+      try{
+          const key = await crypto.subtle.importKey("pkcs8", der, {name: "ML-DSA-87"}, false, ["sign"]);
+          sig = new Uint8Array(await crypto.subtle.sign({name: "ML-DSA-87"}, key, msg));
+      }catch{
+          const { ml_dsa87 } = await import("https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.8.0/ml-dsa.js/+esm");
+          const { secretKey } = ml_dsa87.keygen(der.slice(-32));
+          sig = ml_dsa87.sign(msg, secretKey);
+      }
+      return btoa(String.fromCharCode(...sig));
+  }
+  async function makekeypair(){
+    const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+    try{ // firefox doesn't have this but I guess chrome does
+      const k = await crypto.subtle.generateKey({name: "ML-DSA-87"}, true, ["sign", "verify"]);
+      privatekey.value = b64(new Uint8Array(await crypto.subtle.exportKey("pkcs8", k.privateKey)));
+      publickey.value = b64(new Uint8Array(await crypto.subtle.exportKey("spki", k.publicKey)));
+    }catch{
+      const { ml_dsa87 } = await import("https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.8.0/ml-dsa.js/+esm");
+      const seed = crypto.getRandomValues(new Uint8Array(32));
+      const pub = ml_dsa87.keygen(seed).publicKey;
+      privatekey.value = b64([0x30,0x34,0x02,0x01,0x00,0x30,0x0b,0x06,0x09,0x60,0x86,0x48,0x01,0x65,0x03,0x04,0x03,0x13,0x04,0x22,0x80,0x20, ...seed]);
+      publickey.value = b64([0x30,0x82,0x0a,0x32,0x30,0x0b,0x06,0x09,0x60,0x86,0x48,0x01,0x65,0x03,0x04,0x03,0x13,0x03,0x82,0x0a,0x21,0x00, ...pub]);
+    }
+    namefieldchanged();
+  }
+  async function namefieldchanged(){
+    namefield.value = namefield.value.replace(/[^a-zA-Z0-9_-]/g, '');
+    if(namefield.value.length==0||publickey.value.length==0){
+      submittablemessage.value = "";
+    }else{
+      submittablemessage.value = namefield.value+"@web.jackys.club registers with public key "+publickey.value;
+      messagesignature.value = await signstring(privatekey.value, submittablemessage.value);
+    }
+  }
+</script>
