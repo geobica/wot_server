@@ -1,6 +1,9 @@
 import os
 import psycopg
 from flask import Flask, jsonify, request, send_from_directory, render_template, redirect
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+import base64
 
 app = Flask(__name__, static_folder="static")
 DATABASE_URL = os.environ["DATABASE_URL"]
@@ -27,19 +30,19 @@ def iconimage():
 
 @app.get("/k/<name>")
 def page(name):
-    rows = "srsd"
     valid_public_keys = []
     try:
         with get_conn() as conn:
             rows = conn.execute(
                 "SELECT id, content, pubkey, signature, time FROM ledger ORDER BY id ASC"
             ).fetchall()
-            valid_public_keys = []
+
+            full_rows, valid_public_keys = validate_rows(rows)
+
             vouchings = []
-            for row in rows:
-                if " registers public key " in row[1]:
-                    if row[1].split(" registers public key ")[0] == f"{name}@web.jackys.club":
-                        valid_public_keys.append(row[1].split(" registers public key ")[1])
+            for row in full_rows:
+                if not row[-1]:
+                    continue
                 if " vouches for " in row[1]:
                     if row[1].split(" vouches for ")[0] == f"{name}@web.jackys.club":
                         vouchings.append(row[1])
@@ -47,9 +50,9 @@ def page(name):
                         vouchings.append(row[1])
     except Exception as e:
         rows = " "+str(e)
-    if len(rows)==0:
+    if f"{name}@web.jackys.club" not in valid_public_keys:
         return render_template("nonexistantpage.html", name=name, publickeylist="")
-    return render_template("identitypage.html", name=name, publickeylist="\n\n".join(["-----BEGIN PUBLIC KEY-----\n"+row+"\n-----END PUBLIC KEY-----" for row in valid_public_keys]), vouchings="\n".join(vouchings))
+    return render_template("identitypage.html", name=name, publickeylist="\n\n".join(["-----BEGIN PUBLIC KEY-----\n"+row+"\n-----END PUBLIC KEY-----" for row in valid_public_keys[f"{name}@web.jackys.club"]]), vouchings="\n".join(vouchings))
 
 
 @app.post("/api/ledgerappend")
@@ -71,17 +74,41 @@ def add_to_ledger():
     if not request.is_json:
         return redirect(f"/k/{content.split('@')[0]}")
 
+def verify_mldsa87(public_key, message, signature):
+    pk = serialization.load_der_public_key(public_key)
+    try:
+        pk.verify(signature, message, None)
+        return True
+    except InvalidSignature:
+        return False
+
+def validate_rows(rows):
+    checks_out = []
+    full_rows = []
+    valid_public_keys = {}
+    for row_i,row in enumerate(rows):
+        valid_signature = verify_mldsa87(base64.b64decode(row[2]),row[1].encode("utf-8"),base64.b64decode(row[3]))
+        name = row[1].split(" ")[0]
+        if valid_signature:
+            if name not in valid_public_keys:
+                valid_public_keys[name] = []
+                valid_public_keys[name].append(row[2])
+            else:
+                if row[2] in valid_public_keys[name] and " registers public key " in row[1]:
+                    valid_public_keys[name].append(row[1].split(" registers public key ")[1])
+        checks_out.append(valid_signature and (row[2] in valid_public_keys[name] if name in valid_public_keys else False))
+        full_rows.append([*row,checks_out[-1]])
+    return full_rows,valid_public_keys
 
 @app.get("/ledger")
 def show_ledger():
-    colnames = ["id","content","time"]
+    colnames = ["id","content","pubkey","signature","time"]
 
     with get_conn() as conn:
         rows = conn.execute(
-            f"SELECT {', '.join(colnames)} FROM ledger ORDER BY id DESC"
+            f"SELECT {', '.join(colnames)} FROM ledger ORDER BY id ASC"
         ).fetchall()
 
-    # tablehead = "\n".join(f"<th>{colname}</th>")
-    # for row in rows:
+    full_rows, valid_public_keys = validate_rows(rows)
 
-    return render_template("ledger.html", rows=rows, colnames=colnames)
+    return render_template("ledger.html", rows=full_rows, colnames=[*colnames,"checks_out"])
