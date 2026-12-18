@@ -112,3 +112,33 @@ def show_ledger():
     full_rows, valid_public_keys = validate_rows(rows)
 
     return render_template("ledger.html", rows=full_rows, colnames=[*colnames,"checks_out"])
+
+def get_local_network(origin_user,n):
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, content, pubkey, signature, time FROM ledger ORDER BY id ASC"
+        ).fetchall()
+
+        full_rows, valid_public_keys = validate_rows(rows)
+
+        vouchings = {}
+
+        for row_i,row in full_rows:
+            if not row[-1]:
+                continue
+            row_author = row[1].split(" ")[0]
+            if row_author not in vouchings:
+                vouchings[row_author] = []
+            if " vouches for " in row[1]:
+                vouchings[row_author].append(row[1].split(" vouches for ")[1])
+
+        within_n = []
+        if origin_user not in vouchings:
+            return []
+        within_n.append(origin_user)
+        for i in range(n):
+            for already_picked in within_n:
+                for el in vouchings[already_picked]:
+                    if el not in within_n:
+                        within_n.append(el)
+        return within_n
