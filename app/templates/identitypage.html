@@ -39,6 +39,8 @@ Your private key:
   <textarea name="content" id="submittablemessage" type="text" value="" rows="10" cols="150" readonly></textarea>
   </br>
   Signature: <textarea name="signature" id="messagesignature" type="text" value="" rows="3" cols="100" readonly></textarea>
+  </br>
+  Your public key: <textarea name="pubkey" id="messagepublickey" type="text" value="" rows="3" cols="100" readonly></textarea>
 </form>
 <script>
   async function signstring(privB64, text){
@@ -55,13 +57,23 @@ Your private key:
       }
       return btoa(String.fromCharCode(...sig));
   }
+  async function publicKeyFromPrivate(privB64) {
+    const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+    const der = Uint8Array.from(atob(privB64), c => c.charCodeAt(0));
+    const seed = der.slice(22);
+    const { ml_dsa87 } = await import("https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.8.0/ml-dsa.js/+esm");
+    const pub = ml_dsa87.keygen(seed).publicKey;
+    return b64([0x30,0x82,0x0a,0x32,0x30,0x0b,0x06,0x09,0x60,0x86,0x48,0x01,0x65,0x03,0x04,0x03,0x13,0x03,0x82,0x0a,0x21,0x00, ...pub]);
+  }
   async function keyfieldchanged(){
     yourname.value = yourname.value.replace(/[^a-zA-Z0-9_-]/g, '');
     if(yourname.value.length==0||privatekey.value.length==0){
       submittablemessage.value = "";
       messagesignature.value = "";
+      messagepublickey.value = "";
     }else{
       submittablemessage.value = yourname.value+"@web.jackys.club vouches for {{ name }}@web.jackys.club";
+      messagepublickey.value = await publicKeyFromPrivate(privatekey.value);
       messagesignature.value = await signstring(privatekey.value, submittablemessage.value);
     }
   }
