@@ -36,7 +36,9 @@ Name you want to register: web.jackys.club/k/<textarea oninput="namefieldchanged
 <form action="/api/ledgerappend" method="post">
   <button type="submit">Submit the below message signed</button>
   </br>
-  <textarea name="content" id="submittablemessage" type="text" value="" rows="10" cols="150" readonly></textarea>
+  <textarea name="content" id="submittablemessage" type="text" value="" rows="3" cols="100" readonly></textarea>
+  </br>
+  <textarea name="pubkey" id="messagepublickey" type="text" value="" rows="10" cols="150" readonly></textarea>
   </br>
   Signature: <textarea name="signature" id="messagesignature" type="text" value="" rows="3" cols="100" readonly></textarea>
 </form>
@@ -74,8 +76,11 @@ Name you want to register: web.jackys.club/k/<textarea oninput="namefieldchanged
     namefield.value = namefield.value.replace(/[^a-zA-Z0-9_-]/g, '');
     if(namefield.value.length==0||publickey.value.length==0){
       submittablemessage.value = "";
+      messagepublickey.value = "";
+      messagesignature.value = "";
     }else{
-      submittablemessage.value = namefield.value+"@web.jackys.club registers with public key "+publickey.value;
+      submittablemessage.value = namefield.value+"@web.jackys.club registers public key "+publickey.value;
+      messagepublickey.value = publickey.value;
       messagesignature.value = await signstring(privatekey.value, submittablemessage.value);
     }
   }

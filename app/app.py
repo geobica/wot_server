@@ -32,14 +32,14 @@ def page(name):
     try:
         with get_conn() as conn:
             rows = conn.execute(
-                "SELECT id, content, signature, time FROM ledger ORDER BY id DESC"
+                "SELECT id, content, pubkey, signature, time FROM ledger ORDER BY id ASC"
             ).fetchall()
             valid_public_keys = []
             vouchings = []
             for row in rows:
-                if " registers with public key " in row[1]:
-                    if row[1].split(" registers with public key ")[0] == f"{name}@web.jackys.club":
-                        valid_public_keys.append(row[1].split(" registers with public key ")[1])
+                if " registers public key " in row[1]:
+                    if row[1].split(" registers public key ")[0] == f"{name}@web.jackys.club":
+                        valid_public_keys.append(row[1].split(" registers public key ")[1])
                 if " vouches for " in row[1]:
                     if row[1].split(" vouches for ")[0] == f"{name}@web.jackys.club":
                         vouchings.append(row[1])
@@ -56,15 +56,16 @@ def page(name):
 def add_to_ledger():
     data = request.get_json(silent=True) or request.form
     content = (data.get("content") or "").strip()
+    pubkey = (data.get("pubkey") or "").strip()
     signature = (data.get("signature") or "").strip() or None
     if not content:
         return jsonify(error="Text cannot be empty"), 400
 
     with get_conn() as conn:
         row = conn.execute(
-            "INSERT INTO ledger (content, signature) VALUES (%s, %s) "
-            "RETURNING id, content, signature, time",
-            (content, signature),
+            "INSERT INTO ledger (content, pubkey, signature) VALUES (%s, %s, %s) "
+            "RETURNING id, content, pubkey, signature, time",
+            (content, pubkey, signature),
         ).fetchone()
 
     if not request.is_json:
@@ -73,9 +74,14 @@ def add_to_ledger():
 
 @app.get("/ledger")
 def show_ledger():
+    colnames = ["id","content","time"]
+
     with get_conn() as conn:
         rows = conn.execute(
-            "SELECT id, content, signature, time FROM ledger ORDER BY id DESC"
+            f"SELECT {', '.join(colnames)} FROM ledger ORDER BY id DESC"
         ).fetchall()
 
-    return render_template("ledger.html", rows=rows)
+    # tablehead = "\n".join(f"<th>{colname}</th>")
+    # for row in rows:
+
+    return render_template("ledger.html", rows=rows, colnames=colnames)
