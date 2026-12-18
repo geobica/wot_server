@@ -37,10 +37,12 @@ Name you want to register: web.jackys.club/k/<textarea oninput="namefieldchanged
   <button type="submit">Submit the below message signed</button>
   </br>
   <textarea name="content" id="submittablemessage" type="text" value="" rows="3" cols="100" readonly></textarea>
-  </br>
-  <textarea name="pubkey" id="messagepublickey" type="text" value="" rows="10" cols="150" readonly></textarea>
-  </br>
-  Signature: <textarea name="signature" id="messagesignature" type="text" value="" rows="3" cols="100" readonly></textarea>
+  <div hidden>
+    </br>
+    <textarea name="pubkey" id="messagepublickey" type="text" value="" rows="10" cols="150" readonly></textarea>
+    </br>
+    Signature: <textarea name="signature" id="messagesignature" type="text" value="" rows="3" cols="100" readonly></textarea>
+  </div>
 </form>
 <script>
   async function signstring(privB64, text){
@@ -79,7 +81,7 @@ Name you want to register: web.jackys.club/k/<textarea oninput="namefieldchanged
       messagepublickey.value = "";
       messagesignature.value = "";
     }else{
-      submittablemessage.value = namefield.value+"@web.jackys.club registers public key "+publickey.value;
+      submittablemessage.value = namefield.value+"@web.jackys.club claims web.jackys.club/k/"+namefield.value;
       messagepublickey.value = publickey.value;
       messagesignature.value = await signstring(privatekey.value, submittablemessage.value);
     }
