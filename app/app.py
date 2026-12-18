@@ -113,6 +113,10 @@ def show_ledger():
 
     return render_template("ledger.html", rows=full_rows, colnames=[*colnames,"checks_out"])
 
+@app.get("/mark")
+def show_mark():
+    return send_from_directory(app.static_folder, "mark.html")
+
 def get_local_network(origin_user,n):
     with get_conn() as conn:
         rows = conn.execute(
