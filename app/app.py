@@ -117,6 +117,22 @@ def show_ledger():
 def show_mark():
     return send_from_directory(app.static_folder, "mark.html")
 
+def get_all_users():
+    all_users = []
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, content, pubkey, signature, time FROM ledger ORDER BY id ASC"
+        ).fetchall()
+
+        full_rows, valid_public_keys = validate_rows(rows)
+
+        for row_i,row in enumerate(full_rows):
+            if not row[-1]:
+                continue
+            row_author = row[1].split(" ")[0]
+            all_users.append(row_author)
+    return all_users
+
 def get_local_network(origin_user,n):
     with get_conn() as conn:
         rows = conn.execute(
@@ -146,3 +162,43 @@ def get_local_network(origin_user,n):
                     if el not in within_n:
                         within_n.append(el)
         return within_n
+
+def categorizations_by_user(name):
+    categorizations = {}
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, content, pubkey, signature, time FROM ledger ORDER BY id ASC"
+        ).fetchall()
+
+        full_rows, valid_public_keys = validate_rows(rows)
+
+        for row_i,row in enumerate(full_rows):
+            if not row[-1]:
+                continue
+            if " marks " not in row[1]:
+                continue
+            if row[1].split(" marks ")[0]!=name:
+                continue
+            url = row[1].split(" marks ")[1].split(" as ")[0]
+            categories = row[1].split(" marks ")[1].split(" as ")[1].split(",")
+            categorizations[url] = categories
+    return categorizations
+
+
+@app.post("/allusercategorizations")
+def get_allusercategorizations():
+    all_users = get_all_users()
+    by_user = {}
+    for user in all_users:
+        by_user[user] = categorizations_by_user(user)
+    return jsonify(by_user)
+
+
+    data = request.get_json()
+    text = data.get("text", "")
+
+    if not isinstance(text, str) or not text.strip():
+        return jsonify({"error": "Please enter some text."}), 400
+
+    result = process_text(text)
+    return jsonify({"result": result})

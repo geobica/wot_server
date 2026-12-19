@@ -23,21 +23,21 @@ The URL: <textarea oninput="fieldchanged()" id="url" type="text" value="" rows="
 </br>
 </br>
 <div id="categories_given">
-<input oninput="fieldchanged()" type="checkbox" id="cat1" name="cat1" value="owner_generated_content">
+<input oninput="catchanged()" type="checkbox" id="cat1" name="cat1" value="owner_generated_content">
     <label for="cat1">Owner-Generated Content</label><br>
-<input oninput="fieldchanged()" type="checkbox" id="cat2" name="cat2" value="user_generated_content">
+<input oninput="catchanged()" type="checkbox" id="cat2" name="cat2" value="user_generated_content">
     <label for="cat2">User-Generated Content</label><br>
-<input oninput="fieldchanged()" type="checkbox" id="cat3" name="cat3" value="ai_generated_content">
+<input oninput="catchanged()" type="checkbox" id="cat3" name="cat3" value="ai_generated_content">
     <label for="cat3">AI-Generated Content</label><br>
-<input oninput="fieldchanged()" type="checkbox" id="cat4" name="cat4" value="individual_owner">
+<input oninput="catchanged()" type="checkbox" id="cat4" name="cat4" value="individual_owner">
     <label for="cat4">Individual Owner</label><br>
-<input oninput="fieldchanged()" type="checkbox" id="cat5" name="cat5" value="organization_owner">
+<input oninput="catchanged()" type="checkbox" id="cat5" name="cat5" value="organization_owner">
     <label for="cat5">Organization Owner</label><br>
-<input oninput="fieldchanged()" type="checkbox" id="cat6" name="cat6" value="anonymous_owner">
+<input oninput="catchanged()" type="checkbox" id="cat6" name="cat6" value="anonymous_owner">
     <label for="cat6">Anonymous Owner</label><br>
-<input oninput="fieldchanged()" type="checkbox" id="cat7" name="cat7" value="own_page">
+<input oninput="catchanged()" type="checkbox" id="cat7" name="cat7" value="own_page">
     <label for="cat7">Own Page</label><br>
-<input oninput="fieldchanged()" type="checkbox" id="cat8" name="cat8" value="known_owner">
+<input oninput="catchanged()" type="checkbox" id="cat8" name="cat8" value="known_owner">
     <label for="cat8">Known Owner</label><br>
 </div>
 </br>
@@ -53,7 +53,20 @@ The URL: <textarea oninput="fieldchanged()" id="url" type="text" value="" rows="
     Signature: <textarea name="signature" id="messagesignature" type="text" value="" rows="3" cols="100" readonly></textarea>
   </div>
 </form>
+<pre id="output"></pre>
 <script>
+    window.addEventListener("DOMContentLoaded", async () =>  {
+      const output = document.getElementById("output");
+      try {
+        const response = await fetch("/allusercategorizations", { method: "POST" });
+        if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+
+        const data = await response.json();
+        output.textContent = JSON.stringify(data, null, 2);
+      } catch (error) {
+        output.textContent = error.message;
+      }
+    })
   async function signstring(privB64, text){
       const der = Uint8Array.from(atob(privB64), c => c.charCodeAt(0));
       const msg = new TextEncoder().encode(text);
@@ -90,5 +103,8 @@ The URL: <textarea oninput="fieldchanged()" id="url" type="text" value="" rows="
       messagepublickey.value = await publicKeyFromPrivate(privatekey.value);
       messagesignature.value = await signstring(privatekey.value, submittablemessage.value);
     }
+  }
+  async function catchanged(){
+    fieldchanged();
   }
 </script>
