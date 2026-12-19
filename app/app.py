@@ -74,6 +74,27 @@ def add_to_ledger():
     if not request.is_json:
         return redirect(f"/k/{content.split('@')[0]}")
 
+
+@app.post("/api/ledgerappendseveral")
+def add_to_ledger_several():
+    data = request.get_json(silent=True) or request.form
+    content = [(el or "").strip() for el in data.get("content")]
+    pubkey = (data.get("pubkey") or "").strip()
+    signature = [(el or "").strip() or None for el in data.get("signature")]
+    if not content:
+        return jsonify(error="Text cannot be empty"), 400
+
+    for i in range(len(content)):
+        with get_conn() as conn:
+            row = conn.execute(
+                "INSERT INTO ledger (content, pubkey, signature) VALUES (%s, %s, %s) "
+                "RETURNING id, content, pubkey, signature, time",
+                (content[i], pubkey, signature[i]),
+            ).fetchone()
+
+    return jsonify({"ok": True}), 200
+
+
 def verify_mldsa87(public_key, message, signature):
     pk = serialization.load_der_public_key(public_key)
     try:
@@ -194,11 +215,17 @@ def get_allusercategorizations():
     return jsonify(by_user)
 
 
-    data = request.get_json()
-    text = data.get("text", "")
+@app.post("/pubkeytoname")
+def get_pubkeytoname():
+    pubkey_to_name = {}
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, content, pubkey, signature, time FROM ledger ORDER BY id ASC"
+        ).fetchall()
 
-    if not isinstance(text, str) or not text.strip():
-        return jsonify({"error": "Please enter some text."}), 400
+        full_rows, valid_public_keys = validate_rows(rows)
 
-    result = process_text(text)
-    return jsonify({"result": result})
+        for name in valid_public_keys:
+            for pubkey in valid_public_keys[name]:
+                pubkey_to_name[pubkey] = name
+    return jsonify(pubkey_to_name)
