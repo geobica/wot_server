@@ -70,10 +70,11 @@ def add_to_ledger():
             "RETURNING id, content, pubkey, signature, time",
             (content, pubkey, signature),
         ).fetchone()
+    #
+    # if not request.is_json:
+    #     return redirect(f"/k/{content.split('@')[0]}")
 
-    if not request.is_json:
-        return redirect(f"/k/{content.split('@')[0]}")
-
+    return jsonify({"ok": True}), 200
 
 @app.post("/api/ledgerappendseveral")
 def add_to_ledger_several():
@@ -108,6 +109,8 @@ def validate_rows(rows):
     full_rows = []
     valid_public_keys = {}
     for row_i,row in enumerate(rows):
+        if row[3] is None:
+            continue
         valid_signature = verify_mldsa87(base64.b64decode(row[2]),row[1].encode("utf-8"),base64.b64decode(row[3]))
         name = row[1].split(" ")[0]
         if valid_signature:
