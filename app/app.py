@@ -54,6 +54,28 @@ def page(name):
         return render_template("nonexistantpage.html", name=name, publickeylist="")
     return render_template("identitypage.html", name=name, publickeylist="\n\n".join(["-----BEGIN PUBLIC KEY-----\n"+row+"\n-----END PUBLIC KEY-----" for row in valid_public_keys[f"{name}@web.jackys.club"]]), vouchings="\n".join(vouchings))
 
+@app.get("/api/k/<name>")
+def page_json(name):
+    full_name = f"{name}@web.jackys.club"
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, content, pubkey, signature, time FROM ledger ORDER BY id ASC"
+        ).fetchall()
+
+    full_rows, valid_public_keys = validate_rows(rows)
+    if full_name not in valid_public_keys:
+        return jsonify(error="No such user"), 404
+
+    vouches_for = []
+    for row in full_rows:
+        if not row[-1]:
+            continue
+        voucher, separator, vouched = row[1].partition(" vouches for ")
+        if separator and voucher == full_name and vouched not in vouches_for:
+            vouches_for.append(vouched)
+
+    own_websites = [url for url, categories in categorizations_by_user(full_name).items() if "own_page" in categories]
+    return jsonify(name=full_name, vouches_for=vouches_for, own_websites=own_websites)
 
 @app.post("/api/ledgerappend")
 def add_to_ledger():
@@ -205,6 +227,8 @@ def categorizations_by_user(name):
                 continue
             url = row[1].split(" marks ")[1].split(" as ")[0]
             categories = row[1].split(" marks ")[1].split(" as ")[1].split(",")
+            if categories == ["none"]:
+                categories = []
             categorizations[url] = categories
     return categorizations
 
