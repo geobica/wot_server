@@ -107,8 +107,8 @@ def add_to_ledger_several():
     if not content:
         return jsonify(error="Text cannot be empty"), 400
 
-    for i in range(len(content)):
-        with get_conn() as conn:
+    with get_conn() as conn:
+        for i in range(len(content)):
             row = conn.execute(
                 "INSERT INTO ledger (content, pubkey, signature) VALUES (%s, %s, %s) "
                 "RETURNING id, content, pubkey, signature, time",
@@ -237,7 +237,7 @@ def categorizations_by_user(name):
 def get_allusercategorizations():
     all_users = get_all_users()
     by_user = {}
-    for user in all_users:
+    for user in set(all_users):
         by_user[user] = categorizations_by_user(user)
     return jsonify(by_user)
 
