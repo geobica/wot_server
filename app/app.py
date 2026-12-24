@@ -242,6 +242,27 @@ def get_allusercategorizations():
     return jsonify(by_user)
 
 
+@app.post("/allvouchers")
+def get_allvouchers():
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, content, pubkey, signature, time FROM ledger ORDER BY id ASC"
+        ).fetchall()
+
+    full_rows, valid_public_keys = validate_rows(rows)
+
+    by_user = {}
+    for row in full_rows:
+        if not row[-1]:
+            continue
+        voucher, separator, vouched = row[1].partition(" vouches for ")
+        if separator and voucher == row[1].split(" ")[0]:
+            by_user.setdefault(voucher, [])
+            if vouched not in by_user[voucher]:
+                by_user[voucher].append(vouched)
+    return jsonify(by_user)
+
+
 @app.post("/pubkeytoname")
 def get_pubkeytoname():
     pubkey_to_name = {}
