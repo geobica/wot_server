@@ -1,0 +1,110 @@
+<head>
+    <meta property="og:image" content="https://web.jackys.club/icon128px.png"/>
+    <meta property="og:image:width" content="128"/>
+    <meta property="og:image:height" content="128"/>
+    <meta property="og:title" content="web.jackys.club"/>
+    <meta property="og:description" content="Join the Web of Trust"/>
+    <meta name="twitter:card" content="summary">
+    <meta property="twitter:domain" content="web.jackys.club">
+    <meta property="twitter:url" content="https://web.jackys.club/">
+    <meta name="twitter:title" content="web.jackys.club">
+    <meta name="twitter:description" content="Join the Web of Trust">
+    <meta name="twitter:image" content="https://web.jackys.club/icon128px.png">
+    <title>Jacky's Club</title>
+</head>
+This page can be used to categorize a URL.
+</br>
+</br>
+Enter your name: <textarea oninput="fieldchanged()" id="namefield" type="text" value="" rows="1" cols="50"></textarea>@web.jackys.club
+</br>
+Your private key: <textarea oninput="fieldchanged()" id="privatekey" type="text" value="" rows="3" cols="100"></textarea>
+</br>
+The URL: <textarea oninput="fieldchanged()" id="url" type="text" value="" rows="3" cols="100"></textarea>
+</br>
+</br>
+<div id="categories_given">
+<input oninput="catchanged()" type="checkbox" id="cat1" name="cat1" value="owner_generated_content">
+    <label for="cat1">Owner-Generated Content</label><br>
+<input oninput="catchanged()" type="checkbox" id="cat2" name="cat2" value="user_generated_content">
+    <label for="cat2">User-Generated Content</label><br>
+<input oninput="catchanged()" type="checkbox" id="cat3" name="cat3" value="ai_generated_content">
+    <label for="cat3">AI-Generated Content</label><br>
+<input oninput="catchanged()" type="checkbox" id="cat4" name="cat4" value="individual_owner">
+    <label for="cat4">Individual Owner</label><br>
+<input oninput="catchanged()" type="checkbox" id="cat5" name="cat5" value="organization_owner">
+    <label for="cat5">Organization Owner</label><br>
+<input oninput="catchanged()" type="checkbox" id="cat6" name="cat6" value="anonymous_owner">
+    <label for="cat6">Anonymous Owner</label><br>
+<input oninput="catchanged()" type="checkbox" id="cat7" name="cat7" value="own_page">
+    <label for="cat7">Own Page</label><br>
+<input oninput="catchanged()" type="checkbox" id="cat8" name="cat8" value="known_owner">
+    <label for="cat8">Known Owner</label><br>
+</div>
+</br>
+</br>
+<form action="/api/ledgerappend" method="post">
+  <button type="submit">Submit the below message signed</button>
+  </br>
+  <textarea name="content" id="submittablemessage" type="text" value="" rows="3" cols="100" readonly></textarea>
+  <div hidden>
+    </br>
+    <textarea name="pubkey" id="messagepublickey" type="text" value="" rows="10" cols="150" readonly></textarea>
+    </br>
+    Signature: <textarea name="signature" id="messagesignature" type="text" value="" rows="3" cols="100" readonly></textarea>
+  </div>
+</form>
+<pre id="output"></pre>
+<script>
+    window.addEventListener("DOMContentLoaded", async () =>  {
+      const output = document.getElementById("output");
+      try {
+        const response = await fetch("/allusercategorizations", { method: "POST" });
+        if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+
+        const data = await response.json();
+        output.textContent = JSON.stringify(data, null, 2);
+      } catch (error) {
+        output.textContent = error.message;
+      }
+    })
+  async function signstring(privB64, text){
+      const der = Uint8Array.from(atob(privB64), c => c.charCodeAt(0));
+      const msg = new TextEncoder().encode(text);
+      let sig;
+      try{
+          const key = await crypto.subtle.importKey("pkcs8", der, {name: "ML-DSA-87"}, false, ["sign"]);
+          sig = new Uint8Array(await crypto.subtle.sign({name: "ML-DSA-87"}, key, msg));
+      }catch{
+          const { ml_dsa87 } = await import("https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.8.0/ml-dsa.js/+esm");
+          const { secretKey } = ml_dsa87.keygen(der.slice(-32));
+          sig = ml_dsa87.sign(msg, secretKey);
+      }
+      return btoa(String.fromCharCode(...sig));
+  }
+  async function publicKeyFromPrivate(privB64) {
+    const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+    const der = Uint8Array.from(atob(privB64), c => c.charCodeAt(0));
+    const seed = der.slice(22);
+    const { ml_dsa87 } = await import("https://cdn.jsdelivr.net/npm/@noble/post-quantum@0.8.0/ml-dsa.js/+esm");
+    const pub = ml_dsa87.keygen(seed).publicKey;
+    return b64([0x30,0x82,0x0a,0x32,0x30,0x0b,0x06,0x09,0x60,0x86,0x48,0x01,0x65,0x03,0x04,0x03,0x13,0x03,0x82,0x0a,0x21,0x00, ...pub]);
+  }
+  async function fieldchanged(){
+    namefield.value = namefield.value.replace(/[^a-zA-Z0-9_-]/g, '');
+    const checkedBoxes = document.querySelectorAll(
+      '#categories_given input[type="checkbox"]:checked'
+    );
+    if(namefield.value.length==0||privatekey.value.length==0||url.value.length==0||checkedBoxes.length==0){
+      submittablemessage.value = "";
+      messagepublickey.value = "";
+      messagesignature.value = "";
+    }else{
+      submittablemessage.value = namefield.value+"@web.jackys.club marks "+url.value+" as "+Array.from(checkedBoxes, item => item.value).join(",");
+      messagepublickey.value = await publicKeyFromPrivate(privatekey.value);
+      messagesignature.value = await signstring(privatekey.value, submittablemessage.value);
+    }
+  }
+  async function catchanged(){
+    fieldchanged();
+  }
+</script>
